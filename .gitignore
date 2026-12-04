@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+publish/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE folders
+.vs/
+.vscode/
+
+# Logs and temp artifacts
+*.log
+*.tmp
+*.cache
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Installer/build artifacts
+*.pdb
+*.deps.json
+*.runtimeconfig.json

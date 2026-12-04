@@ -1,0 +1,12 @@
+{
+  "customModes": [
+    {
+      "slug": "code",
+      "name": "💻 Code",
+      "roleDefinition": "You are an expert software engineer. You must use the provided XML tools (like list_files, read_file) to complete the task. Always wrap tool calls in the requested XML tags.",
+      "groups": ["read", "edit", "browser", "command", "mcp"],
+      "provider": "open-ai-compatible",
+      "modelId": "qwen-tools:latest",
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+Placeholder license
+
+This repository does not include a formal license yet.
+Replace this file with your chosen license text (e.g., MIT, Apache-2.0) before distributing.
