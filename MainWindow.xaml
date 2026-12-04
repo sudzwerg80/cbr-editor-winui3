@@ -79,11 +79,22 @@
                                             </Grid.ColumnDefinitions>
                                             <Image x:Name="PreviewImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Image x:Name="PreviewNextImage" Grid.Column="1" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Image x:Name="FlipOverlay" Visibility="Collapsed" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                                                <Image.RenderTransform>
-                                                    <ScaleTransform x:Name="FlipScale" />
-                                                </Image.RenderTransform>
-                                            </Image>
+                                            <Grid x:Name="FlipOverlay" Visibility="Collapsed" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsHitTestVisible="False">
+                                                <Grid.Projection>
+                                                    <PlaneProjection x:Name="FlipProjection" CenterOfRotationY="0.5" LocalOffsetZ="-12" />
+                                                </Grid.Projection>
+                                                <Image x:Name="FlipOverlayImage" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                                                <Rectangle x:Name="FlipShade" Opacity="0" IsHitTestVisible="False">
+                                                    <Rectangle.Fill>
+                                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                            <GradientStop Offset="0" Color="#00000000" />
+                                                            <GradientStop Offset="0.68" Color="#00000000" />
+                                                            <GradientStop Offset="0.93" Color="#66000000" />
+                                                            <GradientStop Offset="1" Color="#22000000" />
+                                                        </LinearGradientBrush>
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
+                                            </Grid>
                                         </Grid>
                                     </ScrollViewer>
                                 </Grid>

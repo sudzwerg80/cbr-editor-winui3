@@ -19,7 +19,6 @@ using Windows.System;
 using Windows.UI.Core;
 using WinRT.Interop;
 using Color = Windows.UI.Color;
-using Point = Windows.Foundation.Point;
 
 namespace CbrEditor;
 
@@ -761,32 +760,53 @@ public sealed partial class MainWindow : Window
         }
 
         Grid.SetColumn(FlipOverlay, forward ? 1 : 0);
-        FlipOverlay.Source = outgoing;
+        FlipOverlayImage.Source = outgoing;
         FlipOverlay.HorizontalAlignment = forward ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        FlipOverlay.RenderTransformOrigin = new Point(forward ? 0 : 1, 0.5);
+        FlipProjection.CenterOfRotationX = forward ? 0 : 1;
+        FlipProjection.RotationY = 0;
+        FlipShade.Opacity = 0;
         FlipOverlay.Visibility = Visibility.Visible;
-        StartPageTurnPhase(1, 0, () =>
+        StartPageTurnPhase(0, forward ? -88 : 88, 0, 0.42, EasingMode.EaseIn, () =>
         {
             Grid.SetColumn(FlipOverlay, forward ? 0 : 1);
-            FlipOverlay.Source = incoming;
+            FlipOverlayImage.Source = incoming;
             FlipOverlay.HorizontalAlignment = forward ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            FlipOverlay.RenderTransformOrigin = new Point(forward ? 1 : 0, 0.5);
-            StartPageTurnPhase(0, 1, StopPageTurn);
+            FlipProjection.CenterOfRotationX = forward ? 1 : 0;
+            StartPageTurnPhase(forward ? 88 : -88, 0, 0.42, 0, EasingMode.EaseOut, StopPageTurn);
         });
     }
 
-    private void StartPageTurnPhase(double from, double to, Action completed)
+    private void StartPageTurnPhase(
+        double rotationFrom,
+        double rotationTo,
+        double shadeFrom,
+        double shadeTo,
+        EasingMode easingMode,
+        Action completed)
     {
-        var animation = new DoubleAnimation
+        var rotationAnimation = new DoubleAnimation
         {
-            From = from,
-            To = to,
-            Duration = new Duration(TimeSpan.FromMilliseconds(160))
+            From = rotationFrom,
+            To = rotationTo,
+            Duration = new Duration(TimeSpan.FromMilliseconds(190)),
+            EasingFunction = new CubicEase { EasingMode = easingMode }
         };
-        Storyboard.SetTarget(animation, FlipScale);
-        Storyboard.SetTargetProperty(animation, "ScaleX");
+        Storyboard.SetTarget(rotationAnimation, FlipProjection);
+        Storyboard.SetTargetProperty(rotationAnimation, "RotationY");
+
+        var shadeAnimation = new DoubleAnimation
+        {
+            From = shadeFrom,
+            To = shadeTo,
+            Duration = rotationAnimation.Duration,
+            EasingFunction = new CubicEase { EasingMode = easingMode }
+        };
+        Storyboard.SetTarget(shadeAnimation, FlipShade);
+        Storyboard.SetTargetProperty(shadeAnimation, "Opacity");
+
         var storyboard = new Storyboard();
-        storyboard.Children.Add(animation);
+        storyboard.Children.Add(rotationAnimation);
+        storyboard.Children.Add(shadeAnimation);
         storyboard.Completed += (_, _) =>
         {
             if (_pageTurnAnimation == storyboard)
@@ -805,8 +825,9 @@ public sealed partial class MainWindow : Window
         _pageTurnAnimation?.Stop();
         _pageTurnAnimation = null;
         FlipOverlay.Visibility = Visibility.Collapsed;
-        FlipOverlay.Source = null;
-        FlipScale.ScaleX = 1;
+        FlipOverlayImage.Source = null;
+        FlipProjection.RotationY = 0;
+        FlipShade.Opacity = 0;
     }
 
     private void RootGrid_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
