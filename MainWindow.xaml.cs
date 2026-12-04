@@ -29,8 +29,12 @@ public sealed partial class MainWindow : Window
     private const string ThemeDarkValueName = "ThemeDark";
     private const string ThemeAccentValueName = "ThemeAccentHex";
     private const string ThemeDarknessValueName = "ThemeDarkness";
+    private const int PreviewCacheCapacity = 4;
+    private const int CopyBufferSize = 128 * 1024;
 
     private readonly List<string> _pages = [];
+    private readonly Dictionary<string, BitmapImage> _previewCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> _previewCacheOrder = new();
     private string? _workingFolder;
     private string? _projectName;
     private bool _workingFolderIsSourceFolder;
@@ -41,6 +45,7 @@ public sealed partial class MainWindow : Window
     private bool _isDarkTheme;
     private string _accentHex = "#2E6DFF";
     private double _darknessIntensity = 0.88;
+    private int _previewDecodePixelHeight;
     private nint _windowHandle;
     private string _versionTag = "Version dev";
     private string _infoText = "README.md not found in the application folder.";
@@ -288,14 +293,15 @@ public sealed partial class MainWindow : Window
                 EnsureEditableWorkingFolder();
                 var firstDirectory = Path.GetDirectoryName(files[0].Path);
                 _projectName = string.IsNullOrWhiteSpace(firstDirectory) ? null : Path.GetFileName(firstDirectory);
+                var nextIndex = GetNextPageIndex();
 
                 foreach (var file in files)
                 {
-                    ImportImageIntoWorkingFolder(file.Path);
+                    ImportImageIntoWorkingFolder(file.Path, nextIndex++);
                 }
             });
 
-            LoadPages();
+            await LoadPagesAsync();
         }
         catch (Exception ex)
         {
@@ -333,7 +339,7 @@ public sealed partial class MainWindow : Window
     {
         if (Directory.Exists(path))
         {
-            LoadPagesFromFolder(path);
+            await LoadPagesFromFolderAsync(path);
             return;
         }
 
@@ -352,12 +358,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            LoadPagesFromFolder(folder);
-            var index = _pages.FindIndex(page => string.Equals(page, path, StringComparison.OrdinalIgnoreCase));
-            if (index >= 0)
-            {
-                ShowPreviewByIndex(index);
-            }
+            await LoadPagesFromFolderAsync(folder, path);
 
             return;
         }
@@ -370,7 +371,7 @@ public sealed partial class MainWindow : Window
 
         _projectName = Path.GetFileNameWithoutExtension(path);
         await Task.Run(() => ExtractArchive(path));
-        LoadPages();
+        await LoadPagesAsync();
     }
 
     private void ExtractArchive(string path)
@@ -389,13 +390,20 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        using var stream = File.OpenRead(archivePath);
+        using var stream = new FileStream(
+            archivePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            CopyBufferSize,
+            FileOptions.SequentialScan);
         using var archive = ArchiveFactory.OpenArchive(stream);
+        var nextIndex = GetNextPageIndex();
         foreach (var entry in archive.Entries
                      .Where(entry => !entry.IsDirectory && entry.Key is not null && IsImagePath(entry.Key))
                      .OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase))
         {
-            var index = GetNextPageIndex();
+            var index = nextIndex++;
             var entryPath = entry.Key!;
             var entryName = Path.GetFileName(entryPath);
             var name = string.IsNullOrWhiteSpace(entryName)
@@ -404,12 +412,18 @@ public sealed partial class MainWindow : Window
             var outputPath = Path.Combine(_workingFolder, $"{index:D6}_{name}");
 
             using var entryStream = entry.OpenEntryStream();
-            using var output = File.Create(outputPath);
-            entryStream.CopyTo(output);
+            using var output = new FileStream(
+                outputPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                CopyBufferSize,
+                FileOptions.SequentialScan);
+            entryStream.CopyTo(output, CopyBufferSize);
         }
     }
 
-    private void ImportImageIntoWorkingFolder(string source)
+    private void ImportImageIntoWorkingFolder(string source, int index)
     {
         EnsureWorkingFolder();
         if (_workingFolder is null)
@@ -417,7 +431,6 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var index = GetNextPageIndex();
         var destination = Path.Combine(_workingFolder, $"{index:D6}_{Path.GetFileName(source)}");
         File.Copy(source, destination, true);
     }
@@ -475,37 +488,59 @@ public sealed partial class MainWindow : Window
             return 1;
         }
 
-        var maxPrefix = Directory.GetFiles(_workingFolder)
-            .Select(Path.GetFileName)
-            .Where(name => name?.Length >= 7 && name[6] == '_' && int.TryParse(name[..6], out _))
-            .Select(name => int.Parse(name![..6], CultureInfo.InvariantCulture))
-            .DefaultIfEmpty()
-            .Max();
+        var maxPrefix = 0;
+        var fileCount = 0;
+        foreach (var path in Directory.EnumerateFiles(_workingFolder, "*.*", SearchOption.TopDirectoryOnly))
+        {
+            fileCount++;
+            var name = Path.GetFileName(path);
+            if (name.Length >= 7 &&
+                name[6] == '_' &&
+                int.TryParse(name.AsSpan(0, 6), NumberStyles.None, CultureInfo.InvariantCulture, out var prefix))
+            {
+                maxPrefix = Math.Max(maxPrefix, prefix);
+            }
+        }
 
-        return maxPrefix > 0 ? maxPrefix + 1 : Directory.GetFiles(_workingFolder).Length + 1;
+        return maxPrefix > 0 ? maxPrefix + 1 : fileCount + 1;
     }
 
-    private void LoadPagesFromFolder(string folder)
+    private async Task LoadPagesFromFolderAsync(string folder, string? selectedPath = null)
     {
+        var pages = await Task.Run(() => GetOrderedImageFiles(folder, includeSubfolders: true));
         _workingFolder = folder;
         _projectName = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
         _workingFolderIsSourceFolder = true;
-        SetPages(GetOrderedImageFiles(folder, includeSubfolders: true));
+        SetPages(pages);
+
+        if (selectedPath is not null)
+        {
+            var index = _pages.FindIndex(page => string.Equals(page, selectedPath, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                ShowPreviewByIndex(index);
+            }
+        }
     }
 
-    private void LoadPages()
+    private async Task LoadPagesAsync()
     {
         if (_workingFolder is null)
         {
             return;
         }
 
-        EnsurePrefixedFilenames();
-        SetPages(GetOrderedImageFiles(_workingFolder, includeSubfolders: false));
+        var pages = await Task.Run(() =>
+        {
+            EnsurePrefixedFilenames();
+            return GetOrderedImageFiles(_workingFolder, includeSubfolders: false);
+        });
+        SetPages(pages);
     }
 
     private void SetPages(List<string> pages)
     {
+        ClearPreviewCache();
         _pages.Clear();
         _pages.AddRange(pages);
         if (_pages.Count > 0)
@@ -554,11 +589,11 @@ public sealed partial class MainWindow : Window
         try
         {
             StopPageTurn();
-            PreviewImage.Source = new BitmapImage(new Uri(path));
+            PreviewImage.Source = GetPreviewImage(path);
             var nextPath = _isTwoPageMode && _currentPageIndex + 1 < _pages.Count
                 ? _pages[_currentPageIndex + 1]
                 : null;
-            PreviewNextImage.Source = nextPath is null ? null : new BitmapImage(new Uri(nextPath));
+            PreviewNextImage.Source = nextPath is null ? null : GetPreviewImage(nextPath);
             StatusText.Text = nextPath is null
                 ? $"Image {_currentPageIndex + 1}/{_pages.Count} - {Path.GetDirectoryName(path)}"
                 : $"Images {_currentPageIndex + 1}-{_currentPageIndex + 2}/{_pages.Count} - {Path.GetDirectoryName(path)}";
@@ -570,6 +605,46 @@ public sealed partial class MainWindow : Window
             PreviewNextImage.Source = null;
             StatusText.Text = $"Unable to display image: {ex.Message}";
         }
+    }
+
+    private BitmapImage GetPreviewImage(string path)
+    {
+        if (_previewCache.TryGetValue(path, out var cached))
+        {
+            return cached;
+        }
+
+        var decodePixelHeight = GetPreviewDecodePixelHeight();
+        _previewDecodePixelHeight = decodePixelHeight;
+        var image = new BitmapImage
+        {
+            DecodePixelHeight = Math.Max(1, decodePixelHeight),
+            UriSource = new Uri(path)
+        };
+        _previewCache[path] = image;
+        _previewCacheOrder.Enqueue(path);
+
+        while (_previewCache.Count > PreviewCacheCapacity && _previewCacheOrder.TryDequeue(out var expiredPath))
+        {
+            _previewCache.Remove(expiredPath);
+        }
+
+        return image;
+    }
+
+    private void ClearPreviewCache()
+    {
+        _previewCache.Clear();
+        _previewCacheOrder.Clear();
+        _previewDecodePixelHeight = 0;
+    }
+
+    private int GetPreviewDecodePixelHeight()
+    {
+        var rasterizationScale = RootGrid.XamlRoot?.RasterizationScale ?? 1.0;
+        return PreviewHost.ActualHeight > 0
+            ? Math.Max(1, (int)Math.Ceiling(PreviewHost.ActualHeight * rasterizationScale))
+            : 1080;
     }
 
     private void PrevButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(-1);
@@ -760,6 +835,17 @@ public sealed partial class MainWindow : Window
         if (IsMaximizedOrFullScreen())
         {
             ScheduleFitToScreen();
+        }
+
+        if (PreviewImage.Source is not null &&
+            _currentPageIndex >= 0 &&
+            GetPreviewDecodePixelHeight() > _previewDecodePixelHeight * 1.1)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ClearPreviewCache();
+                ShowPreviewByIndex(_currentPageIndex);
+            });
         }
     }
 
@@ -1082,9 +1168,24 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var files = Directory.GetFiles(_workingFolder).Where(IsImagePath).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
+        var files = Directory.EnumerateFiles(_workingFolder, "*.*", SearchOption.TopDirectoryOnly)
+            .Where(IsImagePath)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var renames = files
-            .Select((path, index) => (Source: path, Destination: Path.Combine(_workingFolder, $"{index + 1:D6}_{Path.GetFileName(path)}")))
+            .Select((path, index) =>
+            {
+                var fileName = Path.GetFileName(path);
+                var pageIndex = index + 1;
+                if (fileName.Length > 7 &&
+                    fileName[6] == '_' &&
+                    int.TryParse(fileName.AsSpan(0, 6), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                {
+                    fileName = fileName[7..];
+                }
+
+                return (Source: path, Destination: Path.Combine(_workingFolder, $"{pageIndex:D6}_{fileName}"));
+            })
             .Where(rename => rename.Source != rename.Destination)
             .ToList();
         if (renames.Count == 0)
@@ -1129,6 +1230,7 @@ public sealed partial class MainWindow : Window
         _projectName = null;
         _workingFolderIsSourceFolder = false;
         _currentPageIndex = -1;
+        ClearPreviewCache();
         _pages.Clear();
         PreviewImage.Source = null;
         PreviewNextImage.Source = null;
