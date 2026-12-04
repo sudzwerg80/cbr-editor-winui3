@@ -766,13 +766,13 @@ public sealed partial class MainWindow : Window
         FlipProjection.RotationY = 0;
         FlipShade.Opacity = 0;
         FlipOverlay.Visibility = Visibility.Visible;
-        StartPageTurnPhase(0, forward ? -88 : 88, 0, 0.42, EasingMode.EaseIn, () =>
+        StartPageTurnPhase(0, forward ? 88 : -88, 0, 0.42, EasingMode.EaseIn, () =>
         {
             Grid.SetColumn(FlipOverlay, forward ? 0 : 1);
             FlipOverlayImage.Source = incoming;
             FlipOverlay.HorizontalAlignment = forward ? HorizontalAlignment.Right : HorizontalAlignment.Left;
             FlipProjection.CenterOfRotationX = forward ? 1 : 0;
-            StartPageTurnPhase(forward ? 88 : -88, 0, 0.42, 0, EasingMode.EaseOut, StopPageTurn);
+            StartPageTurnPhase(forward ? -88 : 88, 0, 0.42, 0, EasingMode.EaseOut, StopPageTurn);
         });
     }
 
