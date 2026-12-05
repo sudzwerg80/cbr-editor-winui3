@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
     private const string ThemeDarknessValueName = "ThemeDarkness";
     private const int PreviewCacheCapacity = 4;
     private const int CopyBufferSize = 128 * 1024;
+    private const int PagesPerSpread = 2;
 
     private readonly List<string> _pages = [];
     private readonly Dictionary<string, BitmapImage> _previewCache = new(StringComparer.OrdinalIgnoreCase);
@@ -645,9 +646,9 @@ public sealed partial class MainWindow : Window
             : 1080;
     }
 
-    private void PrevButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(-1);
+    private void PrevButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(-PagesPerSpread);
 
-    private void NextButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(1);
+    private void NextButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(PagesPerSpread);
 
     private void ReprefixPagesByOrder(IReadOnlyList<string> orderedPages)
     {
@@ -825,7 +826,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        NavigateByStep(delta > 0 ? -1 : 1);
+        NavigateByStep(delta > 0 ? -PagesPerSpread : PagesPerSpread);
         e.Handled = true;
     }
 
