@@ -10,7 +10,7 @@ A Windows App SDK/WinUI 3 desktop editor for comic book archives.
 - Export projects as `.cbz` or `.cbr` archives.
 - Create one `.cbz` archive per subfolder with batch export.
 - Automatically fit images to the preview area and navigate pages with buttons or the mouse wheel; hold Ctrl while scrolling to zoom.
-- Switch to a side-by-side two-page view with an animated page turn; navigation advances one page at a time.
+- Use a permanent side-by-side book spread with a realistic animated page turn; navigation advances one page at a time.
 - Save the selected light or dark theme.
 
 ## Build

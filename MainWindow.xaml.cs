@@ -39,7 +39,6 @@ public sealed partial class MainWindow : Window
     private bool _workingFolderIsSourceFolder;
     private int _currentPageIndex = -1;
     private double _zoom = 1.0;
-    private bool _isTwoPageMode;
     private Storyboard? _pageTurnAnimation;
     private bool _isDarkTheme;
     private string _accentHex = "#2E6DFF";
@@ -589,7 +588,7 @@ public sealed partial class MainWindow : Window
         {
             StopPageTurn();
             PreviewImage.Source = GetPreviewImage(path);
-            var nextPath = _isTwoPageMode && _currentPageIndex + 1 < _pages.Count
+            var nextPath = _currentPageIndex + 1 < _pages.Count
                 ? _pages[_currentPageIndex + 1]
                 : null;
             PreviewNextImage.Source = nextPath is null ? null : GetPreviewImage(nextPath);
@@ -649,19 +648,6 @@ public sealed partial class MainWindow : Window
     private void PrevButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(-1);
 
     private void NextButton_Click(object sender, RoutedEventArgs e) => NavigateByStep(1);
-
-    private void TwoPageToggle_Click(object sender, RoutedEventArgs e)
-    {
-        _isTwoPageMode = TwoPageToggle.IsChecked == true;
-        StopPageTurn();
-        SecondPageColumn.Width = _isTwoPageMode ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        PreviewImage.HorizontalAlignment = _isTwoPageMode ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-        PreviewNextImage.HorizontalAlignment = HorizontalAlignment.Left;
-        if (_currentPageIndex >= 0)
-        {
-            ShowPreviewByIndex(_currentPageIndex);
-        }
-    }
 
     private void ReprefixPagesByOrder(IReadOnlyList<string> orderedPages)
     {
@@ -740,9 +726,7 @@ public sealed partial class MainWindow : Window
         var next = Math.Clamp(current + delta, 0, _pages.Count - 1);
         if (next != _currentPageIndex)
         {
-            var outgoing = _isTwoPageMode
-                ? (delta > 0 ? PreviewNextImage.Source : PreviewImage.Source)
-                : null;
+            var outgoing = delta > 0 ? PreviewNextImage.Source : PreviewImage.Source;
             ShowPreviewByIndex(next);
             if (outgoing is not null)
             {

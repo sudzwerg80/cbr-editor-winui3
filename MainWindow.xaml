@@ -52,9 +52,6 @@
                                 <Button Content="Export" Click="ExportButton_Click" />
                                 <Button Content="Reset" Click="ClearButton_Click" />
                                 <Button Content="Batch" Click="BatchExportButton_Click" />
-                                <ToggleButton x:Name="TwoPageToggle" Content="Two pages" Click="TwoPageToggle_Click"
-                                              Background="{ThemeResource SecondaryButtonBgBrush}" Foreground="{ThemeResource SecondaryButtonFgBrush}"
-                                              BorderBrush="{ThemeResource SecondaryButtonBorderBrush}" BorderThickness="1" />
                                 <Button Content="Previous" Click="PrevButton_Click" />
                                 <Button Content="Next" Click="NextButton_Click" />
                                 <Button Content="Info" Click="InfoButton_Click" />
@@ -75,10 +72,10 @@
                                         <Grid x:Name="PreviewLayout">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition x:Name="SecondPageColumn" Width="0" />
+                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Image x:Name="PreviewImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Image x:Name="PreviewNextImage" Grid.Column="1" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Image x:Name="PreviewImage" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <Image x:Name="PreviewNextImage" Grid.Column="1" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                             <Grid x:Name="FlipOverlay" Visibility="Collapsed" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsHitTestVisible="False">
                                                 <Grid.Projection>
                                                     <PlaneProjection x:Name="FlipProjection" CenterOfRotationY="0.5" LocalOffsetZ="-12" />
