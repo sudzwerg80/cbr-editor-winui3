@@ -2,18 +2,19 @@
 ; Edit the preprocessor defines below if you publish to a different folder or change the exe name.
 
 #define ExeName "CbrEditor.exe"
-#define PublishExeDir "C:\\Users\\sudzw\\OneDrive\\Documents\\cbr editor\\publish\\win-x64"
+#define PublishExeDir "..\\publish\\win-x64"
 #define PublishExe "{#PublishExeDir}\\{#ExeName}"
-#define OutputBaseFilename "CbrEditor_Installer"
+#define OutputBaseFilename "CbrEditor-Setup-0.2.0-win-x64"
 ; Optional license file (leave empty to skip)
-#define LicenseFile "C:\\Users\\sudzw\\OneDrive\\Documents\\cbr editor\\LICENSE.txt"
+#define LicenseFile "..\\LICENSE.txt"
 
 [Setup]
 AppName=CbrEditor
 AppVersion=0.2.0
-DefaultDirName={pf}\CbrEditor
+DefaultDirName={autopf}\CbrEditor
 DefaultGroupName=CbrEditor
 OutputBaseFilename={#OutputBaseFilename}
+OutputDir=..\release
 Compression=lzma
 SolidCompression=yes
 
