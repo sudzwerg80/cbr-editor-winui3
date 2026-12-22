@@ -10,7 +10,7 @@
 
 [Setup]
 AppName=CbrEditor
-AppVersion=0.1.0
+AppVersion=0.2.0
 DefaultDirName={pf}\CbrEditor
 DefaultGroupName=CbrEditor
 OutputBaseFilename={#OutputBaseFilename}
